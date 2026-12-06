@@ -1,106 +1,126 @@
 #!/usr/bin/env python3
-"""Turn results/raw/* (llama-bench JSON + tegrastats logs) into results/baseline.md."""
-import json, re, statistics, os, datetime
+"""Summarize one benchmark run into its own section of results/baseline.md.
+
+Usage: summarize_baseline.py RAW_DIR MODE
+  RAW_DIR  e.g. results/raw/MAXN_SUPER  (idle.meta, idle.tegrastats, <P>.meta/.json/.tegrastats)
+  MODE     power-mode name, used for the section heading and markers
+
+Only the text between <!-- BEGIN MODE --> and <!-- END MODE --> in results/baseline.md is
+replaced; other sections (e.g. the 25W reference) are left untouched.
+"""
+import datetime, json, os, re, statistics, sys
 
 ROOT = os.path.expanduser("~/memo")
-RAW = f"{ROOT}/results/raw"
+DOC = f"{ROOT}/results/baseline.md"
 ORDER = ["F16", "Q8_0", "Q4_K_M"]
-
-RAM = re.compile(r"RAM (\d+)/(\d+)MB")
-VIN = re.compile(r"VDD_IN (\d+)mW")
-VCG = re.compile(r"VDD_CPU_GPU_CV (\d+)mW")
-TJ = re.compile(r"tj@([\d.]+)C")
-GPU = re.compile(r"GR3D_FREQ (\d+)%")
+RX = {
+    "ram": re.compile(r"RAM (\d+)/(\d+)MB"),
+    "vin": re.compile(r"VDD_IN (\d+)mW"),
+    "vcg": re.compile(r"VDD_CPU_GPU_CV (\d+)mW"),
+    "tj": re.compile(r"tj@([\d.]+)C"),
+    "gpu": re.compile(r"GR3D_FREQ (\d+)%"),
+}
 
 
 def parse_tegra(path):
-    s = {"ram": [], "vin": [], "vcg": [], "tj": [], "gpu": []}
+    s = {k: [] for k in RX}
     for line in open(path):
-        for k, rx in (("ram", RAM), ("vin", VIN), ("vcg", VCG), ("tj", TJ), ("gpu", GPU)):
+        for k, rx in RX.items():
             m = rx.search(line)
             if m:
                 s[k].append(float(m.group(1)))
     return s
 
 
-def meta(p):
+def read_meta(path):
     d = {}
-    for line in open(f"{RAW}/{p}.meta"):
+    for line in open(path):
         k, _, v = line.strip().partition("=")
-        d[k] = v
+        if k:
+            d[k] = v
     return d
 
 
-rows, details = [], []
-for p in ORDER:
-    if not os.path.exists(f"{RAW}/{p}.meta"):
-        continue
-    m = meta(p)
-    try:
-        bench = json.load(open(f"{RAW}/{p}.json"))
-    except Exception as e:
-        rows.append(f"| {p} | - | FAILED ({e}) | | | | |")
-        continue
-    pp = next(b for b in bench if b["n_prompt"] > 0 and b["n_gen"] == 0)
-    tg = next(b for b in bench if b["n_gen"] > 0 and b["n_prompt"] == 0)
-    t = parse_tegra(f"{RAW}/{p}.tegrastats")
-    idle = parse_tegra(f"{RAW}/{p}.idle.tegrastats")
-    # active window = samples where GPU is busy (falls back to all samples)
-    act = [i for i, g in enumerate(t["gpu"]) if g > 0] or list(range(len(t["vin"])))
-    vin = [t["vin"][i] for i in act]
-    vcg = [t["vcg"][i] for i in act]
+def build_section(raw, mode):
+    idle_meta = read_meta(f"{raw}/idle.meta")
+    idle = parse_tegra(f"{raw}/idle.tegrastats")
     idle_ram = statistics.median(idle["ram"])
-    peak_ram = max(t["ram"])
-    size_gib = int(m["size_bytes"]) / 2**30
-    rows.append(
-        f"| {p} | {size_gib:.2f} GiB | {pp['avg_ts']:.0f} ± {pp['stddev_ts']:.0f} | "
-        f"{tg['avg_ts']:.1f} ± {tg['stddev_ts']:.1f} | {peak_ram/1024:.2f} GiB (+{(peak_ram-idle_ram)/1024:.2f}) | "
-        f"{statistics.mean(vin)/1000:.2f} W | {m['tj_start_c']} → max {max(t['tj']):.1f} °C |"
-    )
-    details.append(
-        f"| {p} | {m['power_mode']} / {m.get('power_mode_end','?')} | {statistics.median(idle['vin'])/1000:.2f} W | "
-        f"{statistics.mean(vcg)/1000:.2f} W | {max(t['vin'])/1000:.2f} W | {len(act)} | {m['tj_end_c']} °C | "
-        f"{m['start']} |"
-    )
-    build = f"{bench[0].get('build_commit','?')} (build {bench[0].get('build_number','?')})"
-    backend = bench[0].get("backends", bench[0].get("backend", "?"))
-    gpu_info = bench[0].get("gpu_info", "?")
-    nr = pp.get("n_prompt"), tg.get("n_gen")
+    idle_vin = statistics.mean(idle["vin"])
 
-out = f"""# Baseline: Qwen2.5-1.5B-Instruct on Jetson Orin Nano Super
+    rows, details, info = [], [], {}
+    for p in ORDER:
+        if not os.path.exists(f"{raw}/{p}.meta"):
+            rows.append(f"| {p} | not run | | | | | | | | |")
+            continue
+        m = read_meta(f"{raw}/{p}.meta")
+        try:
+            bench = json.load(open(f"{raw}/{p}.json"))
+            pp = next(b for b in bench if b["n_prompt"] > 0 and b["n_gen"] == 0)
+            tg = next(b for b in bench if b["n_gen"] > 0 and b["n_prompt"] == 0)
+        except Exception as e:
+            rows.append(f"| {p} | FAILED: {type(e).__name__} (exit {m.get('bench_exit', '?')}) | | | | | | | | |")
+            continue
+        t = parse_tegra(f"{raw}/{p}.tegrastats")
+        # Average power over the samples where the GPU was busy (fall back to all samples)
+        act = [i for i, g in enumerate(t["gpu"]) if g > 0] or list(range(len(t["vin"])))
+        vin = [t["vin"][i] for i in act]
+        vcg = [t["vcg"][i] for i in act]
+        peak = max(t["ram"])
+        mode_cell = m["power_mode"] if m["power_mode"] == m.get("power_mode_end") else f"{m['power_mode']} → {m.get('power_mode_end')} ⚠"
+        rows.append(
+            f"| {p} | {int(m['size_bytes'])/2**30:.2f} GiB | {pp['avg_ts']:.0f} ± {pp['stddev_ts']:.0f} | "
+            f"{tg['avg_ts']:.1f} ± {tg['stddev_ts']:.1f} | {idle_ram/1024:.2f} GiB | {peak/1024:.2f} GiB | "
+            f"**{(peak-idle_ram)/1024:.2f} GiB** | {statistics.mean(vin)/1000:.2f} W | "
+            f"{m['tj_start_c']} → {max(t['tj']):.1f} °C | {mode_cell} |"
+        )
+        details.append(
+            f"| {p} | {statistics.mean(vcg)/1000:.2f} W | {(statistics.mean(vin)-idle_vin)/1000:.2f} W | "
+            f"{max(t['vin'])/1000:.2f} W | {len(act)} | {m['tj_end_c']} °C | {m.get('bench_exit', '?')} | {m['start']} |"
+        )
+        info = {
+            "build": f"{bench[0].get('build_commit', '?')}",
+            "gpu": bench[0].get("gpu_info", "?"),
+            "backend": bench[0].get("backends", "?"),
+            "n_prompt": pp["n_prompt"],
+            "n_gen": tg["n_gen"],
+            "reps": len(pp.get("samples_ts", [])),
+        }
 
-Generated {datetime.datetime.now().isoformat(timespec='seconds')} by `scripts/summarize_baseline.py`.
-Raw data is in `results/raw/`.
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    return f"""<!-- BEGIN {mode} -->
+## {mode} (official)
 
-**Setup:** llama.cpp {build}, backend {backend} ({gpu_info}), all layers on GPU (`-ngl 99`).
-Prompt test: {nr[0]} tokens. Generation test: {nr[1]} tokens. 5 repetitions each.
-tegrastats samples every 200 ms.
+Generated {now} by `scripts/bench_baseline.sh`. Raw data is in `{os.path.relpath(raw, ROOT)}/`.
 
-| Precision | File size | Prompt processing (tok/s) | Generation (tok/s) | Peak memory (system RAM used, Δ vs idle) | Avg power (VDD_IN) | Temperature (TJ start → max) |
-|---|---|---|---|---|---|---|
+**Setup:** llama.cpp {info.get('build', '?')}, backend {info.get('backend', '?')} ({info.get('gpu', '?')}), all layers on GPU (`-ngl 99`).
+Prompt test: {info.get('n_prompt', '?')} tokens. Generation test: {info.get('n_gen', '?')} tokens. {info.get('reps', '?')} repetitions each. tegrastats samples every 200 ms.
+**Idle baseline:** {idle_meta.get('duration_s', '?')} s, median RAM {idle_ram/1024:.2f} GiB, mean VDD_IN {idle_vin/1000:.2f} W, max TJ {max(idle['tj']):.1f} °C, power mode {idle_meta.get('power_mode', '?')}, swap used {idle_meta.get('swap_used_kb', '?')} kB.
+
+| Precision | File size | Prompt processing (tok/s) | Generation (tok/s) | Idle memory | Peak memory | Model memory (peak − idle) | Avg power (VDD_IN) | Temperature (TJ start → max) | Power mode |
+|---|---|---|---|---|---|---|---|---|---|
 """ + "\n".join(rows) + """
 
-## Measurement details
-
-| Precision | Power mode (start / end) | Idle VDD_IN before run | Avg VDD_CPU_GPU_CV | Peak VDD_IN | Samples (GPU busy) | TJ at end | Start time |
+| Precision | Avg VDD_CPU_GPU_CV | Avg VDD_IN above idle | Peak VDD_IN | Samples (GPU busy) | TJ at end | llama-bench exit | Start time |
 |---|---|---|---|---|---|---|---|
-""" + "\n".join(details) + """
+""" + "\n".join(details) + f"""
+<!-- END {mode} -->"""
 
-## Observations
 
-- **Generation speed depends on model size.** Going from F16 to Q8_0 cut the file size about in half and made generation 2.2x faster. That fits generation being memory-bandwidth-bound: effective weight traffic is about 60 GB/s for F16 and about 70 GB/s for Q8_0, close to Orin Nano Super's 102 GB/s peak.
-- **Q4_K_M only gains about 10% over Q8_0 in generation, and its prompt processing is about 16% slower.** At 1 GB, the bottleneck shifts away from bandwidth toward compute and kernel overhead. The CUDA kernels also have to unpack the 4-bit "K-quant" format, which costs extra compute.
-- **No thermal concerns.** TJ stayed under 58 °C in 25W mode, far from the throttle point of about 99 °C.
-- **Memory:** F16 used 6.05 GiB of 7.2 GiB. With no swap, there is little headroom for anything else, such as a RAG embedding model or MeMo training. Q8_0 and Q4_K_M leave plenty of room.
-- The first F16 prompt repetition was slower (1616 tok/s) because of GPU warm-up, which explains the large ±150.
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    raw, mode = os.path.abspath(sys.argv[1]), sys.argv[2]
+    section = build_section(raw, mode)
+    doc = open(DOC).read() if os.path.exists(DOC) else "# Baseline: Qwen2.5-1.5B-Instruct on Jetson Orin Nano Super\n"
+    begin, end = f"<!-- BEGIN {mode} -->", f"<!-- END {mode} -->"
+    if begin in doc and end in doc:
+        doc = doc[: doc.index(begin)] + section + doc[doc.index(end) + len(end):]
+    else:  # insert before the first "## " section, i.e. above the reference sections
+        i = doc.find("\n## ")
+        doc = (doc + "\n" + section + "\n") if i < 0 else (doc[: i + 1] + section + "\n\n" + doc[i + 1:])
+    open(DOC, "w").write(doc)
+    print(section)
 
-## How to read this
 
-- **Prompt processing (pp)**: how fast the model reads input text. This step is limited by compute, and the GPU processes many tokens in parallel.
-- **Generation (tg)**: how fast it writes new tokens, one at a time. Every token has to read all the weights from DRAM, so this step is limited by **memory bandwidth**. Smaller files (lower precision) generate faster.
-- **Peak memory**: The CPU and GPU share DRAM, so this is the total used system RAM from tegrastats. The number in parentheses is the increase over the idle reading just before the run, which is roughly the model's footprint: weights, KV cache, and CUDA buffers.
-- **Avg power**: The mean of VDD_IN (total board input) over the samples where the GPU was busy. It includes the board's idle draw of about 4.5 W.
-- **Precision**: F16 is 16 bits per weight. Q8_0 is about 8.5 bits per weight. Q4_K_M is about 4.8 bits per weight. Fewer bits mean a smaller and faster model, with some loss of accuracy. That accuracy loss is measured later in the MeMo vs. RAG work.
-"""
-open(f"{ROOT}/results/baseline.md", "w").write(out)
-print(out)
+if __name__ == "__main__":
+    main()

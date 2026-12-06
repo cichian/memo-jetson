@@ -55,3 +55,14 @@ In short: generation speed is limited by memory bandwidth, so smaller files gene
 ```bash
 cd ~/memo && bash scripts/bench_baseline.sh   # about 4 min; rewrites results/raw/* and results/baseline.md
 ```
+
+---
+
+## Update 2026-12-06 (later): plan changes, no measurements taken
+
+- **Training moves to the cloud.** MeMo memory-model training (LoRA) runs on a rented cloud GPU; the Jetson does inference and measurement only.
+- **Official measurements use MAXN_SUPER only.** The 25W table above is now labelled *reference, not official* in `results/baseline.md`. Its raw data moved to `results/raw/25W/`.
+- **No swap without the owner's approval.** Swap would distort latency. This replaces the swap recommendation in "Needs your action" above.
+- `notes/todo-sudo.md` now lists the exact commands: `python3-pip python3-venv` (~10 MB) and `cuda-toolkit-13-2` (~3.3 GB), plus `sudo nvpmodel -m 2`.
+- `notes/power-modes.md` lists the three modes: 0 = 15W, 1 = 25W (default), 2 = MAXN_SUPER.
+- New `scripts/measure_idle.sh` (60 s idle). `scripts/bench_baseline.sh` now checks the power mode (aborts unless MAXN_SUPER), runs the idle measurement, runs all three benchmarks, and writes the MAXN_SUPER section with idle-memory and model-memory columns. Only syntax-checked; not run yet.
