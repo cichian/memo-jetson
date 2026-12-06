@@ -1,3 +1,4 @@
 models/
 llama.cpp/
 *.gguf
+cuda/
