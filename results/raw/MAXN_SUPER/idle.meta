@@ -1,0 +1,17 @@
+power_mode=MAXN_SUPER
+duration_s=60
+interval_ms=200
+loadavg_start=1.19 2.82 3.24
+swap_used_kb=0
+tj_start_c=49.0
+start=2026-12-06T22:52:42-08:00
+end=2026-12-06T22:53:42-08:00
+tj_end_c=48.0
+loadavg_end=0.50 2.32 3.04
+power_mode_end=MAXN_SUPER
+samples=290
+idle_ram_mb_median=3162
+idle_vdd_in_w_mean=4.46
+idle_vdd_in_w_max=4.69
+idle_tj_max_c=49.3
+idle_gpu_load_max_pct=57

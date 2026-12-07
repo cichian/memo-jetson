@@ -1,0 +1,10 @@
+precision=Q4_K_M
+file=qwen2.5-1.5b-instruct-q4_k_m.gguf
+size_bytes=1117320736
+power_mode=MAXN_SUPER
+tj_start_c=49.7
+start=2026-12-06T22:57:44-08:00
+bench_exit=0
+end=2026-12-06T22:58:08-08:00
+tj_end_c=52.9
+power_mode_end=MAXN_SUPER

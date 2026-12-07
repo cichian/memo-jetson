@@ -1,5 +1,7 @@
 # Items that need sudo (for the owner)
 
+**Status 2026-12-06:** all three steps below are done (owner ran them). Mode is MAXN_SUPER, CUDA 13.2 is in `/usr/local/cuda-13.2`, and llama.cpp is rebuilt against it (it no longer links to `~/memo/cuda`). Nothing is pending. Deleting `~/memo/cuda` is waiting on the owner's OK.
+
 Claude never runs sudo. Run these when you're back at the board.
 Package names and sizes were checked on 2026-12-06 with `apt-cache policy` and `apt-get install --print-uris`, no root needed, against this board's configured repos (`repo.download.nvidia.com/jetson/{common,som} r39.2` plus Ubuntu noble ports). The local package lists are dated 2026-11-19, so `apt update` may change the versions and sizes slightly.
 

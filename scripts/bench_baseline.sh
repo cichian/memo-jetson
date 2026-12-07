@@ -53,6 +53,9 @@ mkdir -p "$OUT"
 
 # ---- 2. Idle measurement -------------------------------------------------------------------
 echo; echo "== Idle measurement (${IDLE_SECS}s). Please keep the board otherwise idle."
+# Wait (max 5 min) for the 1-min load average to drop to <= 1.0, e.g. right after a build.
+# The first MAXN_SUPER run started at load 1.19 and measure_idle.sh warned about it.
+for _ in $(seq 1 60); do awk -v l="$(cut -d' ' -f1 /proc/loadavg)" 'BEGIN{exit !(l<=1.0)}' && break; sleep 5; done
 cooldown
 bash "$ROOT/scripts/measure_idle.sh" "$OUT" "$IDLE_SECS" || die "idle measurement failed"
 
