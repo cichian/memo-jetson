@@ -6,3 +6,4 @@ cuda/
 results/raw/rag-servers/
 data/docs*/
 data/index*/
+__pycache__/
