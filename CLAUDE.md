@@ -15,7 +15,7 @@ what each step does and why.
 - **Training happens in the cloud.** Training the memory model (LoRA fine-tuning) runs on a rented cloud GPU, not on the Jetson. The Jetson is used only for **inference and measurement**. Do not plan or run training on the Jetson.
 - **Official measurements must use MAXN_SUPER** (nvpmodel ID 2). Record the power mode with every result. Anything measured in another mode is reference only and must be labelled that way. `scripts/bench_baseline.sh` aborts if the mode is not MAXN_SUPER.
 - **Do not create swap or zram unless the owner explicitly approves.** Swap usage would distort latency measurements.
-- The CUDA toolkit is currently a user-local copy in `~/memo/cuda/toolkit`. A system-wide install is pending; see `notes/todo-sudo.md`.
+- The CUDA toolkit is the system install (CUDA 13.2 in `/usr/local/cuda`). llama.cpp in `llama.cpp/build` is built against it. The old user-local copy (`~/memo/cuda`) was deleted on 2026-12-07.
 
 ## Rules
 - Never use sudo. If something requires sudo, log it in `notes/todo-sudo.md` and move on.
