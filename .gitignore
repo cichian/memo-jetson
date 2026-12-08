@@ -2,3 +2,5 @@ models/
 llama.cpp/
 *.gguf
 cuda/
+.venv/
+results/raw/rag-servers/

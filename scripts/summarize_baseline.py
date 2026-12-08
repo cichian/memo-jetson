@@ -66,11 +66,17 @@ def build_section(raw, mode):
         vin = [t["vin"][i] for i in act]
         vcg = [t["vcg"][i] for i in act]
         peak = max(t["ram"])
+        # Model memory = llama-bench's own peak RSS (see bench_baseline.sh). Older runs
+        # without it fall back to system peak - idle, marked with "≈".
+        rss = int(m.get("proc_peak_rss_kb", 0)) / 2**20
+        model_mem = f"**{rss:.2f} GiB**" if rss else f"≈ {(peak-idle_ram)/1024:.2f} GiB"
+        avail = int(m.get("mem_available_min_kb", 0)) / 2**20
+        avail_cell = f"{avail:.2f} GiB" if avail else "n/a"
         mode_cell = m["power_mode"] if m["power_mode"] == m.get("power_mode_end") else f"{m['power_mode']} → {m.get('power_mode_end')} ⚠"
         rows.append(
             f"| {p} | {int(m['size_bytes'])/2**30:.2f} GiB | {pp['avg_ts']:.0f} ± {pp['stddev_ts']:.0f} | "
-            f"{tg['avg_ts']:.1f} ± {tg['stddev_ts']:.1f} | {idle_ram/1024:.2f} GiB | {peak/1024:.2f} GiB | "
-            f"**{(peak-idle_ram)/1024:.2f} GiB** | {statistics.mean(vin)/1000:.2f} W | "
+            f"{tg['avg_ts']:.1f} ± {tg['stddev_ts']:.1f} | {model_mem} | "
+            f"{idle_ram/1024:.2f} → {peak/1024:.2f} GiB | {avail_cell} | {statistics.mean(vin)/1000:.2f} W | "
             f"{m['tj_start_c']} → {max(t['tj']):.1f} °C | {mode_cell} |"
         )
         details.append(
@@ -96,7 +102,7 @@ Generated {now} by `scripts/bench_baseline.sh`. Raw data is in `{os.path.relpath
 Prompt test: {info.get('n_prompt', '?')} tokens. Generation test: {info.get('n_gen', '?')} tokens. {info.get('reps', '?')} repetitions each. tegrastats samples every 200 ms.
 **Idle baseline:** {idle_meta.get('duration_s', '?')} s, median RAM {idle_ram/1024:.2f} GiB, mean VDD_IN {idle_vin/1000:.2f} W, max TJ {max(idle['tj']):.1f} °C, power mode {idle_meta.get('power_mode', '?')}, swap used {idle_meta.get('swap_used_kb', '?')} kB.
 
-| Precision | File size | Prompt processing (tok/s) | Generation (tok/s) | Idle memory | Peak memory | Model memory (peak − idle) | Avg power (VDD_IN) | Temperature (TJ start → max) | Power mode |
+| Precision | File size | Prompt processing (tok/s) | Generation (tok/s) | Model memory (process peak RSS) | System RAM used (idle → peak) | Lowest MemAvailable | Avg power (VDD_IN) | Temperature (TJ start → max) | Power mode |
 |---|---|---|---|---|---|---|---|---|---|
 """ + "\n".join(rows) + """
 

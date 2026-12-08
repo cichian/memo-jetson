@@ -76,12 +76,25 @@ for entry in "${MODELS[@]}"; do
   } > "$OUT/$P.meta"
   tegrastats --interval 200 > "$OUT/$P.tegrastats" 2>&1 & TP=$!
   sleep 1
-  "$BENCH" -m "$M" "${ARGS[@]}" > "$OUT/$P.json" 2> "$OUT/$P.stderr"
-  rc=$?
+  "$BENCH" -m "$M" "${ARGS[@]}" > "$OUT/$P.json" 2> "$OUT/$P.stderr" & BP=$!
+  # Per-process memory: on Jetson, CUDA buffers live in shared DRAM and are counted in the
+  # process RSS, so llama-bench's peak RSS (VmHWM) is the model's own footprint (weights,
+  # KV cache, compute buffers, CUDA context). This replaces "peak - idle" from tegrastats,
+  # which other processes and page-cache reclaim can distort. Also track the lowest
+  # MemAvailable, i.e. how much headroom the rest of the system had left.
+  hwm=0; avail_min=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
+  while kill -0 "$BP" 2>/dev/null; do
+    h=$(awk '/VmHWM/{print $2}' "/proc/$BP/status" 2>/dev/null); [ -n "$h" ] && [ "$h" -gt "$hwm" ] && hwm=$h
+    a=$(awk '/MemAvailable/{print $2}' /proc/meminfo); [ "$a" -lt "$avail_min" ] && avail_min=$a
+    sleep 0.2
+  done
+  wait "$BP"; rc=$?
   sleep 1
   kill "$TP" 2>/dev/null; wait "$TP" 2>/dev/null
   {
     echo "bench_exit=$rc"
+    echo "proc_peak_rss_kb=$hwm"
+    echo "mem_available_min_kb=$avail_min"
     echo "end=$(date -Is)"
     echo "tj_end_c=$(tj)"
     echo "power_mode_end=$(power_mode)"
