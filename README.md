@@ -134,12 +134,26 @@ RAG answered **74%** correctly (automatic key match), with p50 latency 1.67 s an
 
 Reading a 30k-token document costs about 30 s before the first word and twice the memory. Details are in [`results/long-context.md`](results/long-context.md).
 
+### 4.6 Long-context benchmark: full context vs. RAG (MeMo baselines)
+
+We added 150 questions from LongBench's **NarrativeQA** (100 questions over 20 stories of about 30k tokens each) and **MuSiQue** (50 multi-hop questions, about 16k tokens of passages each). These are the datasets the MeMo paper uses, and they are sized to the model's 32k-token context. See [`lc/README.md`](lc/README.md).
+
+| Dataset | Arm | F1 | Latency p50 | Energy / answer |
+|---|---|---|---|---|
+| NarrativeQA | full context | **18.9** | 31.9 s | 393 J |
+| | RAG (top-4) | 15.9 | **1.1 s** | **17.6 J** |
+| MuSiQue | full context | **18.2** | 13.8 s | 217 J |
+| | RAG (top-4) | 11.2 | **1.1 s** | **17.1 J** |
+
+Reading the whole document is the most accurate, but it is 12–28× slower and uses 13–22× more energy than RAG. RAG loses the most on multi-hop questions. **MeMo has to beat this trade-off:** full-context accuracy at RAG-like cost. Details are in [`results/lc-baselines.md`](results/lc-baselines.md).
+
 ## 5. Planned experiments **(planned)**
 
 1. **QA dataset.** RP2350 datasheet chosen; 50 questions done (v0). Extend to 100–200, with more multi-hop and table questions, and keep test questions separate from MeMo's training data.
-2. **RAG baseline, fully measured.** Run the QA set with the scoring and power logging used in §3.2. Then vary the chunk size, top-k and table-aware PDF extraction.
-3. **MeMo, scaled to the edge.** Generate the QA training data with a large model, fine-tune a small memory model (≤ 1.5B) on a rented cloud GPU, and convert it to GGUF for llama.cpp. On the Jetson, the executive (Qwen2.5-1.5B or a slightly larger model) queries the memory model over several turns. A single-turn variant, where you just ask the memory model directly, is the simplest point of comparison.
-4. **Metrics:** exact-match / LLM-judged accuracy, end-to-end latency (p50/p95) with a per-stage breakdown, number of model calls, peak memory, average power and **energy per answer** (J).
+2. **Long-context baselines (done, §4.6)** for NarrativeQA and MuSiQue: full context vs. RAG. Next: repeat runs and an LLM-judge score.
+3. **RAG baseline on RP2350, fully measured.** Run the QA set with the scoring and power logging used in §3.2. Then vary the chunk size, top-k and table-aware PDF extraction.
+4. **MeMo, scaled to the edge.** Generate the QA training data with a large model, fine-tune a small memory model (≤ 1.5B) on a rented cloud GPU, and convert it to GGUF for llama.cpp. On the Jetson, the executive (Qwen2.5-1.5B or a slightly larger model) queries the memory model over several turns. A single-turn variant, where you just ask the memory model directly, is the simplest point of comparison.
+5. **Metrics:** exact-match / LLM-judged accuracy, end-to-end latency (p50/p95) with a per-stage breakdown, number of model calls, peak memory, average power and **energy per answer** (J).
 
 ## 6. Limitations and threats to validity
 

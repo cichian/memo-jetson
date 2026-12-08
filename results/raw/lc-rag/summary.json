@@ -1,0 +1,37 @@
+{
+  "run": {
+    "mode": "rag",
+    "k": 4,
+    "power_mode": "MAXN_SUPER",
+    "tj_start_c": "53.0",
+    "start": "2026-12-08T01:48:21-0800",
+    "n": 150,
+    "end": "2026-12-08T01:58:52-0800",
+    "tj_end_c": "60.5",
+    "power_mode_end": "MAXN_SUPER",
+    "tj_max_c": 64.843,
+    "ram_max_mb": 5560
+  },
+  "musique": {
+    "n": 50,
+    "f1": 11.156039136302294,
+    "latency_p50_s": 1.0736970359866973,
+    "latency_p95_s": 1.5904813759843819,
+    "ttft_mean_s": 0.9340267466200749,
+    "prompt_tokens_mean": 1587.54,
+    "avg_power_w": 15.228578698412699,
+    "energy_j_mean": 17.146658245253892,
+    "truncated": 0
+  },
+  "narrativeqa": {
+    "n": 100,
+    "f1": 15.93580965347152,
+    "latency_p50_s": 1.121825598005671,
+    "latency_p95_s": 1.4615655349916779,
+    "ttft_mean_s": 0.906928188239981,
+    "prompt_tokens_mean": 1555.55,
+    "avg_power_w": 15.478507714285714,
+    "energy_j_mean": 17.575039163083183,
+    "truncated": 0
+  }
+}

@@ -7,3 +7,4 @@ results/raw/rag-servers/
 data/docs*/
 data/index*/
 __pycache__/
+data/longbench/

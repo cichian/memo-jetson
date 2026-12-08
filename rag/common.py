@@ -39,7 +39,7 @@ def load_index(index_dir):
     return vecs, chunks, meta
 
 
-def chat_stream(messages, max_tokens=256):
+def chat_stream(messages, max_tokens=256, cache_prompt=True):
     """Stream an answer from the chat server. Returns (text, timings).
 
     timings: ttft_s (time to first token), total_s, n_tokens, and the server's own
@@ -50,7 +50,7 @@ def chat_stream(messages, max_tokens=256):
     with requests.post(
         f"{CHAT_URL}/v1/chat/completions",
         json={"messages": messages, "max_tokens": max_tokens, "temperature": 0, "stream": True,
-              "timings_per_token": False},
+              "timings_per_token": False, "cache_prompt": cache_prompt},
         stream=True, timeout=600,
     ) as r:
         r.raise_for_status()
