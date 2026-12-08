@@ -28,10 +28,12 @@ start)
   # Qwen3-Embedding uses the last token's hidden state as the sentence vector (--pooling last).
   # -ub/-b 1024 so a whole chunk (~350 tokens) fits in one batch. Context 4096 split across 4 parallel slots.
   # (The first version used -c 8192 -ub 2048, which cost 2.16 GiB RSS instead of 1.66 GiB for no benefit.)
-  nohup "$BIN" -m "$EMBED_MODEL" --embedding --pooling last -ngl 99 -c 4096 -np 4 -b 1024 -ub 1024 \
+  # --cache-ram 0: llama-server by default keeps up to 8 GiB of old prompts in RAM ("prompt cache").
+  # On this 7.2 GiB board that grew until the kernel OOM-killed the chat server on 2026-12-08.
+  nohup "$BIN" -m "$EMBED_MODEL" --embedding --pooling last -ngl 99 --cache-ram 0 -c 4096 -np 4 -b 1024 -ub 1024 \
     --host 127.0.0.1 --port 8081 > "$RUN/embed.log" 2>&1 & echo $! > "$RUN/embed.pid"
   # Chat: one slot, 4096-token context (system prompt + 4 chunks of ~250 words + answer fits easily).
-  nohup "$BIN" -m "$CHAT_MODEL" -ngl 99 -c 4096 -np 1 \
+  nohup "$BIN" -m "$CHAT_MODEL" -ngl 99 -c 4096 -np 1 --cache-ram 0 \
     --host 127.0.0.1 --port 8080 > "$RUN/chat.log" 2>&1 & echo $! > "$RUN/chat.pid"
   wait_ready 8081 && echo "embedding server ready (pid $(cat "$RUN/embed.pid"))" || { echo "embedding server failed, see $RUN/embed.log" >&2; exit 1; }
   wait_ready 8080 && echo "chat server ready (pid $(cat "$RUN/chat.pid"), $(basename "$CHAT_MODEL"))" || { echo "chat server failed, see $RUN/chat.log" >&2; exit 1; }

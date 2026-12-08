@@ -1,6 +1,6 @@
 # Memory as a Model on the Edge: MeMo vs. RAG for Chip-Documentation QA on a Jetson Orin Nano Super
 
-*Work in progress. Last updated 2026-12-07. Sections marked **(planned)** are not done yet.*
+*Work in progress. Last updated 2026-12-08. Sections marked **(planned)** are not done yet.*
 
 ## Abstract
 
@@ -118,9 +118,25 @@ Pipeline: PDF → per-page text → 250-word chunks → Qwen3-Embedding-0.6B →
 - 3 of 4 answers were correct. The failure was caused by text extraction, not retrieval: the correct page was found, but the PDF table flattened to "50 100 µA" with no column labels, and the model answered "500 mA". **Tables are a known weak point of RAG on datasheets.**
 - RAG needs about **3.5 GiB** (embedding server 1.69 GiB + chat server 1.80 GiB), compared with 1.8 GiB for the chat model alone.
 
+### 4.4 RAG on the RP2350 QA set (v0, reference only)
+
+We use the **Raspberry Pi RP2350 datasheet** as the chip document: it is public, table-heavy, and recent enough that the 1.5B model is unlikely to know its details. The corpus is 157 selected pages, about 80k tokens ([`qa/rp2350_corpus.json`](qa/rp2350_corpus.json)). That is more than the model's 32k-token context, so the whole document cannot simply be put in the prompt. The first 50 questions ([`qa/rp2350_qa_v0.jsonl`](qa/rp2350_qa_v0.jsonl)) were each checked against the PDF text.
+
+RAG answered **74%** correctly (automatic key match), with p50 latency 1.67 s and the right page retrieved 80% of the time. About half the errors were retrieval misses, and half were the model misreading flattened tables. Details are in [`results/rag-qa-v0.md`](results/rag-qa-v0.md).
+
+### 4.5 What long context costs on the Jetson (reference only)
+
+| Context in prompt | Time to read it | Generation | Peak memory |
+|---|---|---|---|
+| ~1.6k tokens (RAG) | ~0.9 s | ~40 tok/s | 1.79 GiB |
+| 16k tokens | 12.9 s | 34.7 tok/s | |
+| 30k tokens | **30.6 s** | 30.2 tok/s | 3.91 GiB |
+
+Reading a 30k-token document costs about 30 s before the first word and twice the memory. Details are in [`results/long-context.md`](results/long-context.md).
+
 ## 5. Planned experiments **(planned)**
 
-1. **QA dataset.** Pick 1–3 chip documents and write about 100–200 questions with reference answers and source pages. Include table lookups, single-fact questions and multi-hop questions that combine facts across sections.
+1. **QA dataset.** RP2350 datasheet chosen; 50 questions done (v0). Extend to 100–200, with more multi-hop and table questions, and keep test questions separate from MeMo's training data.
 2. **RAG baseline, fully measured.** Run the QA set with the scoring and power logging used in §3.2. Then vary the chunk size, top-k and table-aware PDF extraction.
 3. **MeMo, scaled to the edge.** Generate the QA training data with a large model, fine-tune a small memory model (≤ 1.5B) on a rented cloud GPU, and convert it to GGUF for llama.cpp. On the Jetson, the executive (Qwen2.5-1.5B or a slightly larger model) queries the memory model over several turns. A single-turn variant, where you just ask the memory model directly, is the simplest point of comparison.
 4. **Metrics:** exact-match / LLM-judged accuracy, end-to-end latency (p50/p95) with a per-stage breakdown, number of model calls, peak memory, average power and **energy per answer** (J).

@@ -1,0 +1,23 @@
+{
+  "document": "RP2350 Datasheet, Raspberry Pi Ltd, Release 9 (build f6dffdf503a8, 19/11/2026)",
+  "source_url": "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf",
+  "sha256": "b048edd5bed92643912697e04c70f3e482c9b7db88375863d21faf1cae09c537",
+  "license": "CC BY-ND 4.0 (the PDF itself is not redistributed here; download it from source_url)",
+  "file": "rp2350-datasheet.pdf",
+  "note": "Page numbers are 1-based PDF page indices (as a PDF viewer shows them), inclusive.",
+  "sections": [
+    {"name": "1 Introduction", "pages": [14, 22]},
+    {"name": "4 Memory", "pages": [312, 326]},
+    {"name": "6.1-6.3 Power supplies, power management, core voltage regulator", "pages": [401, 414]},
+    {"name": "7.6 Power-on resets and brownout detection", "pages": [463, 467]},
+    {"name": "8.1 Clocks overview (text part)", "pages": [468, 480]},
+    {"name": "8.2 Crystal oscillator (XOSC)", "pages": [507, 512]},
+    {"name": "8.6 PLL", "pages": [528, 538]},
+    {"name": "9.1-9.10 GPIO", "pages": [539, 548]},
+    {"name": "12.1 UART", "pages": [872, 892]},
+    {"name": "12.4 ADC and temperature sensor", "pages": [964, 973]},
+    {"name": "12.9 Watchdog", "pages": [1106, 1109]},
+    {"name": "14 Electrical and mechanical", "pages": [1325, 1346]},
+    {"name": "D Errata", "pages": [1352, 1368]}
+  ]
+}
